@@ -28,7 +28,7 @@ export interface FarmingHooks {
   toast(msg: string): void;
 }
 
-type Action = 'till' | 'water' | 'plant' | 'harvest';
+type Action = 'till' | 'water' | 'plant' | 'harvest' | 'boost';
 
 type Point = { x: number; y: number };
 
@@ -77,7 +77,7 @@ export class FarmingSystem {
     const plot = this.plotAt(tx, ty);
     const mature = !!plot?.crop && plot.crop.stage >= CROP_STAGES - 1;
 
-    const rightAction: Action | null = mature ? 'harvest' : held?.plants ? 'plant' : null;
+    const rightAction: Action | null = mature ? 'harvest' : held?.growStages ? 'boost' : held?.plants ? 'plant' : null;
     const toolType = held?.tool?.type;
     const leftAction: Action | null = toolType === 'hoe' ? 'till' : toolType === 'watering_can' ? 'water' : null;
 
@@ -114,6 +114,8 @@ export class FarmingSystem {
         return !!plot && !plot.crop;
       case 'harvest':
         return !!plot?.crop && plot.crop.stage >= CROP_STAGES - 1;
+      case 'boost':
+        return !!plot?.crop && plot.crop.stage < CROP_STAGES - 1;
     }
   }
 
@@ -158,6 +160,13 @@ export class FarmingSystem {
         burst(this.scene, cx, cy, 0x6fd45a, 6);
         break;
       }
+      case 'boost': {
+        if (!held?.growStages || !this.hooks.consumeSelected(1)) return;
+        const plot = this.plotAt(x, y)!;
+        this.advance(plot, held.growStages);
+        burst(this.scene, cx, cy - 4, 0x9be36a, 10, 7);
+        break;
+      }
     }
   }
 
@@ -167,15 +176,21 @@ export class FarmingSystem {
       if (!c || c.stage >= CROP_STAGES - 1) continue;
       c.progress += delta * (plot.wet ? 1 : DRY_GROWTH);
       if (c.progress < c.def.stageMs) continue;
-      c.progress = 0;
-      c.stage++;
-      c.sprite.setFrame(c.stage);
-      this.pop(c.sprite);
-      // 한 단계 자라면 흙이 마른다 → 다시 물 줘야 빨리 자람
+      this.advance(plot, 1);
+      // 자연 성장으로 한 단계 자라면 흙이 마른다 → 다시 물 줘야 빨리 자람
       plot.wet = false;
       this.soil.putTileAt(T.soil_dry, plot.x, plot.y);
-      if (c.stage === CROP_STAGES - 1) this.hooks.toast(`${c.def.name} 수확 가능!`);
     }
+  }
+
+  /** 작물을 n단계 키운다 (최대 수확 단계까지). 비료는 흙을 말리지 않는다 */
+  private advance(plot: Plot, n: number) {
+    const c = plot.crop!;
+    c.stage = Math.min(CROP_STAGES - 1, c.stage + n);
+    c.progress = 0;
+    c.sprite.setFrame(c.stage);
+    this.pop(c.sprite);
+    if (c.stage === CROP_STAGES - 1) this.hooks.toast(`${c.def.name} 수확 가능!`);
   }
 
   private pop(sprite: Phaser.GameObjects.Image) {

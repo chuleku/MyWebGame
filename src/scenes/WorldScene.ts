@@ -10,6 +10,7 @@ import { FarmingSystem } from '../systems/FarmingSystem';
 import { Inventory } from '../systems/Inventory';
 import { KeyInput, SLOT_KEYS } from '../systems/KeyInput';
 import { MiningSystem } from '../systems/MiningSystem';
+import { Settings } from '../systems/Settings';
 import { burst } from '../world/effects';
 import { generateWorld } from '../world/generateWorld';
 import type { UIScene } from './UIScene';
@@ -183,7 +184,7 @@ export class WorldScene extends Phaser.Scene {
     const cx = x * TILE + TILE / 2;
     const cy = y * TILE + TILE / 2;
     burst(this, cx, cy, def.oreColor ?? def.color, 8);
-    this.cameras.main.shake(60, 0.0015);
+    if (Settings.shakeIntensity > 0) this.cameras.main.shake(60, Settings.shakeIntensity); // ESC 설정에서 조절
     if (def.drop) {
       const n = Phaser.Math.Between(def.drop.min, def.drop.max);
       for (let i = 0; i < n; i++) this.drops.push(new DroppedItem(this, cx, cy, def.drop.item, 1));
@@ -196,8 +197,8 @@ export class WorldScene extends Phaser.Scene {
   /** [개발용] 테스트 재료 지급. 핫바가 차 있으면 가방(E)으로 들어간다 */
   private giveTestItems() {
     const items: [string, number][] = [
-      ['dirt', 20], ['stone', 10], ['ore_copper', 10], ['ore_tin', 5], ['ore_iron', 10],
-      ['seed_carrot', 5], ['spore_mushroom', 5],
+      ['wood', 20], ['dirt', 20], ['stone', 10], ['ore_copper', 10], ['ore_tin', 5], ['ore_iron', 10],
+      ['seed_carrot', 5], ['spore_mushroom', 5], ['fertilizer', 10],
     ];
     let lost = 0;
     for (const [id, n] of items) lost += this.inventory.add(id, n);

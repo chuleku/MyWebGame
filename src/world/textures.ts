@@ -111,6 +111,22 @@ function drawTile(ctx: Ctx, def: TileDef, r: () => number) {
   rect(ctx, 0, TILE - 1, TILE, 1, shade(def.color, 0.8));
   rect(ctx, TILE - 1, 0, 1, TILE, shade(def.color, 0.85));
 
+  if (def.id === 'wall_root' && def.oreColor !== undefined) {
+    // 구불구불한 뿌리 줄기 (그림자 → 본체 → 하이라이트 순)
+    const roots = [
+      [0, 4, 6, 6, 10, 3, 15, 5],
+      [2, 15, 5, 10, 9, 11, 13, 8],
+      [7, 0, 6, 4],
+    ];
+    for (const pts of roots) {
+      for (let i = 0; i + 3 < pts.length; i += 2) line(ctx, pts[i], pts[i + 1] + 1, pts[i + 2], pts[i + 3] + 1, shade(def.color, 0.6), 1);
+    }
+    for (const pts of roots) {
+      for (let i = 0; i + 3 < pts.length; i += 2) line(ctx, pts[i], pts[i + 1], pts[i + 2], pts[i + 3], css(def.oreColor), 1);
+    }
+    rect(ctx, 6, 6, 1, 1, shade(def.oreColor, 1.3));
+    rect(ctx, 9, 11, 1, 1, shade(def.oreColor, 1.3));
+  }
   if (def.kind === 'ore' && def.oreColor !== undefined) {
     for (let i = 0; i < 4; i++) {
       const x = 1 + ri(12);
@@ -245,6 +261,28 @@ function drawIcon(ctx: Ctx, def: ItemDef) {
       break;
     case 'crop':
       drawProduce(ctx, def.id, c);
+      break;
+    case 'log':
+      // 통나무: 옆면 + 오른쪽 끝 나이테
+      rect(ctx, 2, 5, 12, 8, '#111');
+      rect(ctx, 3, 6, 9, 6, css(c));
+      rect(ctx, 3, 6, 9, 1, shade(c, 1.25));
+      rect(ctx, 3, 10, 9, 1, shade(c, 0.7));
+      rect(ctx, 5, 8, 3, 1, shade(c, 0.75));
+      rect(ctx, 11, 6, 2, 6, '#e0b878');
+      rect(ctx, 12, 8, 1, 2, '#a87444');
+      break;
+    case 'powder':
+      // 작은 자루 + 위로 넘친 초록 가루
+      rect(ctx, 4, 6, 8, 8, '#111');
+      rect(ctx, 5, 7, 6, 6, '#d8c8a8');
+      rect(ctx, 5, 12, 6, 1, '#b0a080');
+      rect(ctx, 5, 4, 6, 3, '#111');
+      rect(ctx, 6, 5, 4, 2, css(c));
+      rect(ctx, 7, 4, 2, 1, shade(c, 1.3));
+      rect(ctx, 7, 9, 2, 2, css(c));
+      rect(ctx, 12, 3, 1, 1, shade(c, 1.3));
+      rect(ctx, 3, 4, 1, 1, shade(c, 1.3));
       break;
     case 'pickaxe':
       line(ctx, 3, 13, 10, 6, '#111', 2);

@@ -11,7 +11,8 @@ export type TileId =
   | 'bedrock'
   | 'workbench'
   | 'soil_dry'
-  | 'soil_wet';
+  | 'soil_wet'
+  | 'wall_root';
 
 /**
  * floor   = 바닥 (floor 레이어)
@@ -65,6 +66,11 @@ export const TILE_DEFS: TileDef[] = [
   { id: 'workbench', name: '작업대', kind: 'station', color: 0x9a6a3a, hp: 3, tier: 0, drop: { item: 'workbench', min: 1, max: 1 } },
   { id: 'soil_dry', name: '경작지', kind: 'soil', color: 0x4a3122, hp: 0, tier: 0 },
   { id: 'soil_wet', name: '젖은 경작지', kind: 'soil', color: 0x2c1d15, hp: 0, tier: 0 },
+  // 흙 속에 얽힌 나무뿌리. 캐면 나무가 나온다 (oreColor = 뿌리 색)
+  {
+    id: 'wall_root', name: '나무뿌리', kind: 'wall', color: 0x7a5232, oreColor: 0xc8925a, hp: 5, tier: 0,
+    drop: { item: 'wood', min: 1, max: 2 },
+  },
 ];
 
 export const T = {} as Record<TileId, number>;

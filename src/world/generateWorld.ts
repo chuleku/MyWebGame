@@ -1,6 +1,6 @@
 import { TILE, WORLD_H, WORLD_W } from '../config';
 import { T } from '../data/tiles';
-import { fbm, hash2, valueNoise } from './noise';
+import { fbm, hash2, mulberry32, valueNoise } from './noise';
 
 export interface WorldData {
   width: number;
@@ -59,11 +59,27 @@ export function generateWorld(seed: number): WorldData {
         else wallRow.push(r < 0.3 ? T.ore_tin : T.ore_iron);
         continue;
       }
+      // 흙 구역: 돌 덩어리와 나무뿌리가 섞여 있어 초반 재료를 가까이서 구할 수 있다
+      if (zone === 0) {
+        if (valueNoise(x * 0.22, y * 0.22, seed + 55) > 0.74) {
+          wallRow.push(T.wall_stone);
+          continue;
+        }
+        if (valueNoise(x * 0.3, y * 0.3, seed + 77) > 0.76) {
+          wallRow.push(T.wall_root);
+          continue;
+        }
+      }
       wallRow.push(zone === 0 ? T.wall_dirt : zone === 1 ? T.wall_stone : T.wall_hard);
     }
     floor.push(floorRow);
     wall.push(wallRow);
   }
+
+  // 시드와 상관없이 시작 지점 가까이에 돌·나무뿌리가 꼭 있도록 보장
+  const rand = mulberry32(seed + 99);
+  ensureNear(wall, cx, cy, T.wall_stone, rand);
+  ensureNear(wall, cx, cy, T.wall_root, rand);
 
   return {
     width: W,
@@ -72,4 +88,38 @@ export function generateWorld(seed: number): WorldData {
     wall,
     spawn: { x: cx * TILE + TILE / 2, y: cy * TILE + TILE / 2 },
   };
+}
+
+const NEAR_RADIUS = 10;
+
+/**
+ * 시작 지점 NEAR_RADIUS칸 안에 tile이 하나도 없으면,
+ * 시작 공터 바로 바깥(반경 6~8)에 작은 덩어리를 심는다. 기존 벽만 바꾸고 빈 칸(동굴)은 건드리지 않는다.
+ */
+function ensureNear(wall: number[][], cx: number, cy: number, tile: number, rand: () => number) {
+  for (let y = cy - NEAR_RADIUS; y <= cy + NEAR_RADIUS; y++) {
+    for (let x = cx - NEAR_RADIUS; x <= cx + NEAR_RADIUS; x++) {
+      if (Math.hypot(x - cx, y - cy) <= NEAR_RADIUS && wall[y]?.[x] === tile) return;
+    }
+  }
+  // 고른 자리가 동굴(빈 칸)이라 하나도 못 심었으면 다른 방향으로 다시 시도
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const angle = rand() * Math.PI * 2;
+    const r = START_RADIUS + 1 + rand() * 2;
+    const ox = Math.round(cx + Math.cos(angle) * r);
+    const oy = Math.round(cy + Math.sin(angle) * r);
+    let placed = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) === 2 && rand() < 0.5) continue; // 모서리는 반반 → 덜 네모나게
+        const x = ox + dx;
+        const y = oy + dy;
+        if (wall[y]?.[x] !== undefined && wall[y][x] >= 0 && Math.hypot(x - cx, y - cy) >= START_RADIUS) {
+          wall[y][x] = tile;
+          placed++;
+        }
+      }
+    }
+    if (placed > 0) return;
+  }
 }

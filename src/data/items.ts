@@ -11,7 +11,7 @@ export interface ToolStats {
   cooldownMs: number;
 }
 
-export type IconStyle = 'block' | 'ore' | 'pickaxe' | 'station' | 'hoe' | 'can' | 'seed' | 'crop';
+export type IconStyle = 'block' | 'ore' | 'pickaxe' | 'station' | 'hoe' | 'can' | 'seed' | 'crop' | 'log' | 'powder';
 
 export interface ItemDef {
   id: string;
@@ -25,11 +25,14 @@ export interface ItemDef {
   places?: TileId;
   /** 씨앗이면 심었을 때 자라는 작물 id (data/crops.ts) */
   plants?: string;
+  /** 자라는 작물에 우클릭하면 즉시 이만큼 단계를 올려 주는 아이템 (비료) */
+  growStages?: number;
 }
 
 const defs: ItemDef[] = [
   // 재료
   { id: 'dirt', name: '흙', kind: 'material', icon: 'block', color: 0x8f6540, maxStack: 99, places: 'wall_dirt' },
+  { id: 'wood', name: '나무', kind: 'material', icon: 'log', color: 0xa87444, maxStack: 99 },
   { id: 'stone', name: '돌', kind: 'material', icon: 'block', color: 0x7a7a88, maxStack: 99, places: 'wall_stone' },
   { id: 'ore_copper', name: '구리 광석', kind: 'material', icon: 'ore', color: 0xd9853b, maxStack: 99 },
   { id: 'ore_tin', name: '주석 광석', kind: 'material', icon: 'ore', color: 0xc9d3dc, maxStack: 99 },
@@ -63,6 +66,7 @@ const defs: ItemDef[] = [
   { id: 'spore_mushroom', name: '버섯 포자', kind: 'seed', icon: 'seed', color: 0x7fd3ff, maxStack: 99, plants: 'mushroom' },
   { id: 'carrot', name: '당근', kind: 'food', icon: 'crop', color: 0xf08a24, maxStack: 99 },
   { id: 'mushroom', name: '동굴버섯', kind: 'food', icon: 'crop', color: 0x7fd3ff, maxStack: 99 },
+  { id: 'fertilizer', name: '비료', kind: 'material', icon: 'powder', color: 0x9be36a, maxStack: 99, growStages: 1 },
 ];
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(defs.map((d) => [d.id, d]));

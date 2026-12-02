@@ -22,7 +22,7 @@ export const RECIPES: Recipe[] = [
   {
     id: 'workbench',
     result: { item: 'workbench', count: 1 },
-    ingredients: [{ item: 'dirt', count: 10 }],
+    ingredients: [{ item: 'wood', count: 8 }],
     station: 'hand',
   },
   {
@@ -47,7 +47,7 @@ export const RECIPES: Recipe[] = [
     id: 'hoe',
     result: { item: 'hoe', count: 1 },
     ingredients: [
-      { item: 'stone', count: 3 },
+      { item: 'wood', count: 3 },
       { item: 'ore_copper', count: 2 },
     ],
     station: 'workbench',
@@ -57,5 +57,14 @@ export const RECIPES: Recipe[] = [
     result: { item: 'watering_can', count: 1 },
     ingredients: [{ item: 'ore_copper', count: 5 }],
     station: 'workbench',
+  },
+  {
+    id: 'fertilizer',
+    result: { item: 'fertilizer', count: 3 },
+    ingredients: [
+      { item: 'mushroom', count: 1 },
+      { item: 'dirt', count: 2 },
+    ],
+    station: 'hand',
   },
 ];

@@ -69,6 +69,7 @@ docs/
 - 타일셋은 2줄: 0번 줄 = 타일 본체(벽은 윗면만), 1번 줄 = 벽 앞면(`FACE_OFFSET + 벽 인덱스`). 앞면은 `faces` 레이어에서 "벽 바로 아래 빈 칸"에만 그린다. 벽을 부수거나 설치하면 `refreshFace`로 해당 칸과 아래 칸을 갱신할 것.
 - 개발 모드 전용: `window.__world`로 WorldScene 접근 가능, `F2`로 테스트 재료(흙·돌·광석·씨앗) 지급.
 - 키보드 입력은 반드시 `src/systems/KeyInput.ts`(물리 키 `KeyboardEvent.code` 기준)를 쓴다. Phaser의 `input.keyboard`(keyCode 기준)는 한글 입력 모드에서 글자 키가 229로 들어와 인식이 안 되므로 쓰지 않는다.
+- 플레이어 설정(화면 흔들림 등)은 `src/systems/Settings.ts`, localStorage에 저장. ESC: 열린 창이 있으면 닫기, 없으면 설정 창.
 - 타일맵 레이어(아래→위): `floor` → `soil`(경작지) → `faces`(벽 앞면) → `walls`.
 - 농사는 `src/systems/FarmingSystem.ts`, 작물 수치는 `src/data/crops.ts`. 경작지 상태(물·작물·성장도)는 `FarmingSystem`의 plot 맵이 들고 있고 `soil` 레이어는 표시용이다.
 - 인벤토리는 30칸: 0~9 핫바(`HOTBAR_SIZE`), 10~29 가방(`E`). 새 아이템은 핫바부터 채운다.
