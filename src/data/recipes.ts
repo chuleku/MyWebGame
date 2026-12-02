@@ -43,4 +43,19 @@ export const RECIPES: Recipe[] = [
     ],
     station: 'workbench',
   },
+  {
+    id: 'hoe',
+    result: { item: 'hoe', count: 1 },
+    ingredients: [
+      { item: 'stone', count: 3 },
+      { item: 'ore_copper', count: 2 },
+    ],
+    station: 'workbench',
+  },
+  {
+    id: 'watering_can',
+    result: { item: 'watering_can', count: 1 },
+    ingredients: [{ item: 'ore_copper', count: 5 }],
+    station: 'workbench',
+  },
 ];

@@ -9,10 +9,17 @@ export type TileId =
   | 'ore_tin'
   | 'ore_iron'
   | 'bedrock'
-  | 'workbench';
+  | 'workbench'
+  | 'soil_dry'
+  | 'soil_wet';
 
-/** station = 작업대 같은 설치형 제작대 (통과 불가, 캐면 회수) */
-export type TileKind = 'floor' | 'wall' | 'ore' | 'bedrock' | 'station';
+/**
+ * floor   = 바닥 (floor 레이어)
+ * wall/ore/bedrock = 벽 (walls 레이어, 통과 불가)
+ * station = 작업대 같은 설치형 제작대 (walls 레이어, 통과 불가, 캐면 회수)
+ * soil    = 경작지 (soil 레이어, 통과 가능)
+ */
+export type TileKind = 'floor' | 'wall' | 'ore' | 'bedrock' | 'station' | 'soil';
 
 export interface TileDrop {
   item: string;
@@ -33,6 +40,8 @@ export interface TileDef {
   /** 필요한 곡괭이 등급 (0 = 나무) */
   tier: number;
   drop?: TileDrop;
+  /** 확률로 추가 드롭 (씨앗 등) */
+  bonus?: { item: string; chance: number }[];
 }
 
 /** 배열 순서 = 타일셋 인덱스. 순서를 바꾸면 세이브 호환이 깨지므로 뒤에만 추가할 것. */
@@ -40,14 +49,22 @@ export const TILE_DEFS: TileDef[] = [
   { id: 'floor_dirt', name: '흙 바닥', kind: 'floor', color: 0x34251c, hp: 0, tier: 0 },
   { id: 'floor_stone', name: '돌 바닥', kind: 'floor', color: 0x26262e, hp: 0, tier: 0 },
   { id: 'floor_deep', name: '심층 바닥', kind: 'floor', color: 0x1e1928, hp: 0, tier: 0 },
-  { id: 'wall_dirt', name: '흙벽', kind: 'wall', color: 0x8f6540, hp: 4, tier: 0, drop: { item: 'dirt', min: 1, max: 1 } },
-  { id: 'wall_stone', name: '돌벽', kind: 'wall', color: 0x7a7a88, hp: 8, tier: 0, drop: { item: 'stone', min: 1, max: 1 } },
+  {
+    id: 'wall_dirt', name: '흙벽', kind: 'wall', color: 0x8f6540, hp: 4, tier: 0,
+    drop: { item: 'dirt', min: 1, max: 1 }, bonus: [{ item: 'seed_carrot', chance: 0.08 }],
+  },
+  {
+    id: 'wall_stone', name: '돌벽', kind: 'wall', color: 0x7a7a88, hp: 8, tier: 0,
+    drop: { item: 'stone', min: 1, max: 1 }, bonus: [{ item: 'spore_mushroom', chance: 0.06 }],
+  },
   { id: 'wall_hard', name: '단단한 암석', kind: 'wall', color: 0x4b3f63, hp: 14, tier: 1, drop: { item: 'stone', min: 1, max: 1 } },
   { id: 'ore_copper', name: '구리 광맥', kind: 'ore', color: 0x7a7a88, oreColor: 0xd9853b, hp: 10, tier: 0, drop: { item: 'ore_copper', min: 1, max: 2 } },
   { id: 'ore_tin', name: '주석 광맥', kind: 'ore', color: 0x7a7a88, oreColor: 0xc9d3dc, hp: 14, tier: 1, drop: { item: 'ore_tin', min: 1, max: 2 } },
   { id: 'ore_iron', name: '철 광맥', kind: 'ore', color: 0x4b3f63, oreColor: 0xc0704f, hp: 24, tier: 1, drop: { item: 'ore_iron', min: 1, max: 2 } },
   { id: 'bedrock', name: '기반암', kind: 'bedrock', color: 0x1c1a22, hp: Infinity, tier: 99 },
   { id: 'workbench', name: '작업대', kind: 'station', color: 0x9a6a3a, hp: 3, tier: 0, drop: { item: 'workbench', min: 1, max: 1 } },
+  { id: 'soil_dry', name: '경작지', kind: 'soil', color: 0x4a3122, hp: 0, tier: 0 },
+  { id: 'soil_wet', name: '젖은 경작지', kind: 'soil', color: 0x2c1d15, hp: 0, tier: 0 },
 ];
 
 export const T = {} as Record<TileId, number>;
@@ -57,7 +74,7 @@ TILE_DEFS.forEach((d, i) => (T[d.id] = i));
 export const FACE_OFFSET = TILE_DEFS.length;
 
 /** 플레이어가 통과할 수 없는 타일 인덱스 */
-export const SOLID_INDICES = TILE_DEFS.flatMap((d, i) => (d.kind === 'floor' ? [] : [i]));
+export const SOLID_INDICES = TILE_DEFS.flatMap((d, i) => (d.kind === 'floor' || d.kind === 'soil' ? [] : [i]));
 
 export const TIER_NAMES = ['나무', '구리', '철'];
 

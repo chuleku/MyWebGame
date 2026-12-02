@@ -6,15 +6,19 @@ export interface ItemStack {
   count: number;
 }
 
+/** 앞쪽 HOTBAR_SIZE칸이 핫바, 나머지는 가방 */
+export const HOTBAR_SIZE = 10;
+
 /**
- * 지금은 핫바 10칸 = 인벤토리 전체.
- * 변경 시 'changed' 이벤트를 보낸다.
+ * 인벤토리 = 핫바(0~9) + 가방(10~).
+ * 새 아이템은 핫바부터 채운다. 변경 시 'changed' 이벤트를 보낸다.
  */
 export class Inventory extends Phaser.Events.EventEmitter {
   readonly slots: (ItemStack | null)[];
+  /** 선택된 핫바 칸 (0 ~ HOTBAR_SIZE-1) */
   selected = 0;
 
-  constructor(size = 10) {
+  constructor(size = 30) {
     super();
     this.slots = Array.from({ length: size }, () => null);
   }
@@ -84,8 +88,26 @@ export class Inventory extends Phaser.Events.EventEmitter {
   }
 
   select(index: number) {
-    const n = this.slots.length;
+    const n = HOTBAR_SIZE;
     this.selected = ((index % n) + n) % n;
+    this.emit('changed');
+  }
+
+  /** 두 칸 교환. 같은 아이템이면 b 쪽으로 합친다 (넘치는 만큼은 a에 남음) */
+  swap(a: number, b: number) {
+    if (a === b) return;
+    const sa = this.slots[a];
+    const sb = this.slots[b];
+    if (sa && sb && sa.id === sb.id) {
+      const max = ITEMS[sa.id].maxStack;
+      const move = Math.min(sa.count, max - sb.count);
+      sb.count += move;
+      sa.count -= move;
+      if (sa.count === 0) this.slots[a] = null;
+    } else {
+      this.slots[a] = sb;
+      this.slots[b] = sa;
+    }
     this.emit('changed');
   }
 

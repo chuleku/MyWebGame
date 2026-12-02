@@ -47,6 +47,7 @@ export function createTextures(scene: Phaser.Scene) {
   createCracks(scene);
   createPlayer(scene);
   createItemIcons(scene);
+  createCrops(scene);
   createLight(scene);
   createPixel(scene);
 }
@@ -90,6 +91,16 @@ function drawTile(ctx: Ctx, def: TileDef, r: () => number) {
   }
   if (def.kind === 'station') {
     drawWorkbench(ctx, def.color, 0);
+    return;
+  }
+  if (def.kind === 'soil') {
+    // 경작지: 이랑 3줄 (어두운 고랑 + 밝은 두둑)
+    rect(ctx, 1, 1, TILE - 2, TILE - 2, css(def.color));
+    for (const y of [2, 7, 12]) {
+      rect(ctx, 2, y, TILE - 4, 1, shade(def.color, 1.35));
+      rect(ctx, 2, y + 2, TILE - 4, 1, shade(def.color, 0.6));
+    }
+    if (def.id === 'soil_wet') for (let i = 0; i < 5; i++) rect(ctx, 2 + ri(12), 2 + ri(12), 1, 1, '#4a6a8a');
     return;
   }
   // 벽 윗면
@@ -203,6 +214,38 @@ function drawIcon(ctx: Ctx, def: ItemDef) {
     case 'station':
       drawWorkbench(ctx, c, 0);
       break;
+    case 'hoe':
+      line(ctx, 3, 14, 11, 4, '#111', 2);
+      line(ctx, 4, 13, 11, 5, '#8a5a2b');
+      rect(ctx, 8, 1, 7, 4, '#111');
+      rect(ctx, 9, 2, 5, 2, css(c));
+      rect(ctx, 12, 4, 3, 4, '#111');
+      rect(ctx, 13, 4, 1, 3, css(c));
+      rect(ctx, 9, 2, 2, 1, shade(c, 1.4));
+      break;
+    case 'can':
+      rect(ctx, 3, 6, 9, 8, '#111');
+      rect(ctx, 4, 7, 7, 6, css(c));
+      rect(ctx, 4, 7, 7, 1, shade(c, 1.3));
+      rect(ctx, 4, 12, 7, 1, shade(c, 0.7));
+      line(ctx, 11, 9, 14, 5, '#111', 2);
+      rect(ctx, 14, 4, 2, 2, css(c));
+      line(ctx, 4, 6, 6, 3, '#111');
+      line(ctx, 6, 3, 10, 3, '#111');
+      line(ctx, 10, 3, 11, 6, '#111');
+      break;
+    case 'seed':
+      // 작은 씨앗 주머니 + 씨앗 색 점
+      rect(ctx, 4, 6, 8, 8, '#111');
+      rect(ctx, 5, 7, 6, 6, '#c8a878');
+      rect(ctx, 6, 4, 4, 3, '#111');
+      rect(ctx, 7, 5, 2, 1, '#a88858');
+      rect(ctx, 6, 9, 2, 2, css(c));
+      rect(ctx, 9, 10, 1, 1, css(c));
+      break;
+    case 'crop':
+      drawProduce(ctx, def.id, c);
+      break;
     case 'pickaxe':
       line(ctx, 3, 13, 10, 6, '#111', 2);
       line(ctx, 4, 12, 10, 6, '#8a5a2b', 1);
@@ -217,6 +260,105 @@ function drawIcon(ctx: Ctx, def: ItemDef) {
       rect(ctx, 7, 3, 2, 1, shade(c, 1.4));
       break;
   }
+}
+
+function drawProduce(ctx: Ctx, id: string, c: number) {
+  if (id === 'carrot') {
+    line(ctx, 4, 13, 10, 6, '#111', 3);
+    line(ctx, 5, 12, 10, 7, css(c), 2);
+    rect(ctx, 7, 9, 1, 1, shade(c, 0.6));
+    line(ctx, 10, 6, 13, 2, '#3f9a3a', 1);
+    line(ctx, 10, 6, 14, 5, '#5fbf4a', 1);
+    line(ctx, 10, 6, 11, 2, '#5fbf4a', 1);
+  } else {
+    drawMushroom(ctx, 3, 3, 10, c);
+  }
+}
+
+/** 버섯 하나: (x, y) = 갓 왼쪽 위, w = 갓 너비 */
+function drawMushroom(ctx: Ctx, x: number, y: number, w: number, c: number) {
+  const h = Math.max(2, Math.round(w / 3));
+  const stemW = Math.max(1, Math.round(w / 4));
+  const sx = x + Math.floor((w - stemW) / 2);
+  // 줄기
+  rect(ctx, sx - 1, y + h, stemW + 2, h + 3, '#111');
+  rect(ctx, sx, y + h + 1, stemW, h + 1, '#d8ccb4');
+  // 갓 (외곽선 → 채움 → 큰 갓만 하이라이트·점무늬)
+  rect(ctx, x + 1, y - 1, w - 2, 1, '#111');
+  rect(ctx, x, y, w, h + 1, '#111');
+  rect(ctx, x + 1, y, w - 2, h, css(c));
+  rect(ctx, x + 1, y + h - 1, w - 2, 1, shade(c, 0.65));
+  if (h >= 3) {
+    rect(ctx, x + 2, y, w - 4, 1, shade(c, 1.3));
+    rect(ctx, x + 2, y + 1, 1, 1, '#fff');
+    rect(ctx, x + w - 4, y + 1, 1, 1, '#fff');
+  }
+}
+
+/** 작물 성장 단계 텍스처: 'crop_<id>' 4프레임 (원점은 칸 아래 가운데 기준으로 쓰도록 16x16) */
+function createCrops(scene: Phaser.Scene) {
+  for (const id of ['carrot', 'mushroom']) {
+    const tex = scene.textures.createCanvas('crop_' + id, TILE * 4, TILE)!;
+    const ctx = tex.getContext();
+    for (let s = 0; s < 4; s++) {
+      ctx.save();
+      ctx.translate(s * TILE, 0);
+      rect(ctx, 4, 14, 8, 1, 'rgba(0,0,0,0.3)');
+      if (id === 'carrot') drawCarrotStage(ctx, s);
+      else drawMushroomStage(ctx, s);
+      ctx.restore();
+      tex.add(s, 0, s * TILE, 0, TILE, TILE);
+    }
+    tex.refresh();
+  }
+}
+
+function drawCarrotStage(ctx: Ctx, s: number) {
+  const g1 = '#3f9a3a';
+  const g2 = '#6fd45a';
+  if (s === 0) {
+    rect(ctx, 6, 12, 4, 2, '#5a3a24');
+    rect(ctx, 7, 12, 1, 1, '#e0b080');
+    rect(ctx, 9, 13, 1, 1, '#e0b080');
+    return;
+  }
+  if (s === 1) {
+    line(ctx, 8, 13, 8, 10, g1);
+    rect(ctx, 6, 9, 2, 1, g2);
+    rect(ctx, 9, 9, 2, 1, g2);
+    return;
+  }
+  const top = s === 2 ? 6 : 3;
+  line(ctx, 8, 13, 5, top + 1, g1);
+  line(ctx, 8, 13, 8, top, g2);
+  line(ctx, 8, 13, 11, top + 1, g1);
+  line(ctx, 8, 12, 4, top + 4, g2);
+  line(ctx, 8, 12, 12, top + 4, g2);
+  if (s === 3) {
+    rect(ctx, 6, 11, 4, 3, '#111');
+    rect(ctx, 7, 11, 2, 2, '#f08a24');
+    rect(ctx, 7, 11, 1, 1, '#ffc070');
+  }
+}
+
+function drawMushroomStage(ctx: Ctx, s: number) {
+  const c = 0x7fd3ff;
+  if (s === 0) {
+    rect(ctx, 6, 12, 1, 1, css(c));
+    rect(ctx, 9, 11, 1, 1, css(c));
+    rect(ctx, 8, 13, 1, 1, shade(c, 0.7));
+    return;
+  }
+  if (s === 1) {
+    drawMushroom(ctx, 5, 9, 6, c);
+    return;
+  }
+  if (s === 2) {
+    drawMushroom(ctx, 4, 6, 7, c);
+    return;
+  }
+  drawMushroom(ctx, 1, 2, 10, c);
+  drawMushroom(ctx, 10, 8, 5, 0x9fe0ff);
 }
 
 /** 어둠을 지우는 원형 그라디언트 (화면 좌표 크기) */

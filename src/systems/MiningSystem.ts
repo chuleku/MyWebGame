@@ -82,6 +82,12 @@ export class MiningSystem {
     }
   }
 
+  /** 곡괭이가 아닌 도구를 들었을 때: 조준 표시와 누적 데미지 해제 */
+  hide() {
+    this.highlight.clear();
+    this.resetTarget();
+  }
+
   private findTarget(from: Point, toward: Point): Phaser.Tilemaps.Tile | null {
     const dx = toward.x - from.x;
     const dy = toward.y - from.y;

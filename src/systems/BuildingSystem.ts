@@ -18,6 +18,8 @@ export class BuildingSystem {
     scene: Phaser.Scene,
     private walls: Phaser.Tilemaps.TilemapLayer,
     private onPlace: (tileX: number, tileY: number, tileIndex: number) => void,
+    /** 다른 시스템이 칸을 쓰고 있으면 false (예: 작물이 자라는 칸) */
+    private isFree: (tileX: number, tileY: number) => boolean = () => true,
   ) {
     this.ghost = scene.add.image(0, 0, 'tiles', 0).setOrigin(0).setDepth(8).setAlpha(0.45).setVisible(false);
     this.outline = scene.add.graphics().setDepth(8);
@@ -64,7 +66,7 @@ export class BuildingSystem {
     const layer = this.walls.layer;
     // 맵 가장자리 2칸은 기반암 영역
     if (tx < 2 || ty < 2 || tx >= layer.width - 2 || ty >= layer.height - 2) return false;
-    if (this.walls.getTileAt(tx, ty)) return false;
+    if (this.walls.getTileAt(tx, ty) || !this.isFree(tx, ty)) return false;
     const cx = tx * TILE + TILE / 2;
     const cy = ty * TILE + TILE / 2;
     if (Math.hypot(cx - from.x, cy - from.y) > PLACE_REACH) return false;

@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { PLAYER_SPEED } from '../config';
-
-export type MoveKeys = Record<'W' | 'A' | 'S' | 'D', Phaser.Input.Keyboard.Key>;
+import { KeyInput } from '../systems/KeyInput';
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
   constructor(scene: Phaser.Scene, x: number, y: number) {
@@ -21,13 +20,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return { x: b.center.x, y: b.center.y - 2 };
   }
 
-  handleMovement(keys: MoveKeys) {
+  handleMovement() {
+    const k = KeyInput;
     let vx = 0;
     let vy = 0;
-    if (keys.A.isDown) vx -= 1;
-    if (keys.D.isDown) vx += 1;
-    if (keys.W.isDown) vy -= 1;
-    if (keys.S.isDown) vy += 1;
+    if (k.isDown('KeyA') || k.isDown('ArrowLeft')) vx -= 1;
+    if (k.isDown('KeyD') || k.isDown('ArrowRight')) vx += 1;
+    if (k.isDown('KeyW') || k.isDown('ArrowUp')) vy -= 1;
+    if (k.isDown('KeyS') || k.isDown('ArrowDown')) vy += 1;
     const len = Math.hypot(vx, vy) || 1;
     this.setVelocity((vx / len) * PLAYER_SPEED, (vy / len) * PLAYER_SPEED);
   }

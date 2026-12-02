@@ -3,14 +3,18 @@ import { GAME_H, GAME_W, UI_FONT } from '../config';
 import { ITEMS } from '../data/items';
 import { RECIPES, STATION_NAMES, type Recipe, type Station } from '../data/recipes';
 import { checkCraft, craft } from '../systems/Crafting';
-import type { Inventory } from '../systems/Inventory';
+import { HOTBAR_SIZE, type Inventory } from '../systems/Inventory';
+import { KeyInput } from '../systems/KeyInput';
 import { LIGHT_SIZE } from '../world/textures';
 import type { WorldScene } from './WorldScene';
 
 const SLOT = 44;
 const GAP = 4;
-const HOTBAR_W = 10 * SLOT + 9 * GAP;
+const HOTBAR_W = HOTBAR_SIZE * SLOT + (HOTBAR_SIZE - 1) * GAP;
 const HOTBAR_Y = GAME_H - SLOT / 2 - 14;
+/** 가방 첫 줄(핫바 바로 위 줄)의 y */
+const BAG_Y0 = HOTBAR_Y - 84;
+const BAG_ROW_STEP = SLOT + GAP;
 
 const CRAFT_W = 500;
 const ROW_H = 60;
@@ -53,6 +57,13 @@ export class UIScene extends Phaser.Scene {
   private nameText!: Phaser.GameObjects.Text;
   private toastText!: Phaser.GameObjects.Text;
 
+  private bagPanel!: Phaser.GameObjects.Container;
+  /** 가방이 열린 상태에서 옮기려고 집은 칸 */
+  private picked: number | null = null;
+
+  /** 칸에 마우스를 올리면 뜨는 아이템 이름 */
+  private tooltip!: Phaser.GameObjects.Text;
+
   private craftPanel!: Phaser.GameObjects.Container;
   private craftRows: RecipeRow[] = [];
   private stationInfo!: Phaser.GameObjects.Text;
@@ -69,21 +80,33 @@ export class UIScene extends Phaser.Scene {
     this.dark = this.add.renderTexture(0, 0, GAME_W, GAME_H).setOrigin(0).setDepth(0);
 
     this.buildHotbar();
+    this.buildBag();
     this.buildCraftPanel();
 
-    this.toastText = this.add.text(GAME_W / 2, 90, '', { ...textStyle(20, '#ffe9a8'), strokeThickness: 4 }).setOrigin(0.5).setDepth(50).setAlpha(0);
+    this.toastText = this.add.text(GAME_W / 2, 44, '', { ...textStyle(20, '#ffe9a8'), strokeThickness: 4 }).setOrigin(0.5).setDepth(50).setAlpha(0);
 
-    const help = ['WASD 이동', '좌클릭 채광', '우클릭 설치', '1~0 / 휠 슬롯', 'C 제작'];
-    if (import.meta.env.DEV) help.push('F2 테스트 재료');
+    const help = ['WASD 이동', '좌클릭 채광·도구', '우클릭 설치·심기·수확', '1~0 / 휠 슬롯', 'E 가방', 'C 제작', 'ESC 닫기'];
+    if (import.meta.env.DEV) help.push('F2 또는 ` 테스트 재료');
     this.add.text(12, 10, help.join('   ·   '), textStyle(14, '#bdb3cc')).setDepth(20);
 
-    const kb = this.input.keyboard!;
-    kb.on('keydown-C', () => this.toggleCraft());
-    kb.on('keydown-ESC', () => this.toggleCraft(false));
+    this.tooltip = this.add.text(0, 0, '', { ...textStyle(14), backgroundColor: '#15111ccc', padding: { x: 6, y: 3 } })
+      .setOrigin(0.5, 1)
+      .setDepth(60)
+      .setVisible(false);
+
+    const offKeys = [
+      KeyInput.on('KeyC', () => this.toggleCraft()),
+      KeyInput.on('KeyE', () => this.toggleBag()),
+      KeyInput.on('Escape', () => {
+        this.toggleCraft(false);
+        this.toggleBag(false);
+      }),
+    ];
 
     this.inv.on('changed', this.refresh, this);
     this.game.events.on('toast', this.toast, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      offKeys.forEach((off) => off());
       this.inv.off('changed', this.refresh, this);
       this.game.events.off('toast', this.toast, this);
     });
@@ -113,38 +136,95 @@ export class UIScene extends Phaser.Scene {
 
   /** 이 포인터 위치에서 월드 클릭(채광/설치)을 막아야 하는지 */
   blocksPointer(p: Phaser.Input.Pointer): boolean {
-    if (this.craftPanel.visible) return true;
+    if (this.craftPanel.visible || this.bagPanel.visible) return true;
     const overHotbar = Math.abs(p.x - GAME_W / 2) <= HOTBAR_W / 2 && Math.abs(p.y - HOTBAR_Y) <= SLOT / 2;
     return overHotbar;
   }
 
   // ---------------- 핫바 ----------------
 
-  private buildHotbar() {
-    const n = this.inv.slots.length;
-    const x0 = (GAME_W - HOTBAR_W) / 2 + SLOT / 2;
-    const y = HOTBAR_Y;
-
-    for (let i = 0; i < n; i++) {
-      const x = x0 + i * (SLOT + GAP);
-      const bg = this.add.rectangle(x, y, SLOT, SLOT, 0x1b1622, 0.85).setDepth(10);
-      const icon = this.add.image(x, y, 'pixel').setScale(2).setDepth(11);
-      const count = this.add.text(x + SLOT / 2 - 4, y + SLOT / 2 - 2, '', textStyle(13)).setOrigin(1, 1).setDepth(12);
-      this.add
-        .text(x - SLOT / 2 + 4, y - SLOT / 2 + 2, String((i + 1) % 10), { fontFamily: UI_FONT, fontSize: '10px', color: '#8a7f99' })
-        .setDepth(12);
-      bg.setInteractive().on('pointerdown', () => this.inv.select(i));
-      this.slots.push({ bg, icon, count });
+  /** 인벤토리 칸 하나의 UI. this.slots[i]가 inventory.slots[i]에 대응 */
+  private makeSlot(i: number, x: number, y: number, label?: string): SlotView {
+    const bg = this.add.rectangle(x, y, SLOT, SLOT, 0x1b1622, 0.85).setDepth(10);
+    const icon = this.add.image(x, y, 'pixel').setScale(2).setDepth(11);
+    const count = this.add.text(x + SLOT / 2 - 4, y + SLOT / 2 - 2, '', textStyle(13)).setOrigin(1, 1).setDepth(12);
+    bg.setInteractive().on('pointerdown', () => this.onSlotClick(i));
+    bg.on('pointerover', () => {
+      const s = this.inv.slots[i];
+      if (s) this.tooltip.setText(ITEMS[s.id].name).setPosition(x, y - SLOT / 2 - 4).setVisible(true);
+    });
+    bg.on('pointerout', () => this.tooltip.setVisible(false));
+    const view: SlotView = { bg, icon, count };
+    this.slots[i] = view;
+    if (label) {
+      this.add.text(x - SLOT / 2 + 4, y - SLOT / 2 + 2, label, { fontFamily: UI_FONT, fontSize: '10px', color: '#8a7f99' }).setDepth(12);
     }
+    return view;
+  }
 
-    this.nameText = this.add.text(GAME_W / 2, y - SLOT / 2 - 10, '', textStyle(15)).setOrigin(0.5, 1).setDepth(12);
+  private buildHotbar() {
+    const x0 = (GAME_W - HOTBAR_W) / 2 + SLOT / 2;
+    for (let i = 0; i < HOTBAR_SIZE; i++) {
+      this.makeSlot(i, x0 + i * (SLOT + GAP), HOTBAR_Y, String((i + 1) % 10));
+    }
+    this.nameText = this.add.text(GAME_W / 2, HOTBAR_Y - SLOT / 2 - 10, '', textStyle(15)).setOrigin(0.5, 1).setDepth(12);
+  }
+
+  /** 가방: 핫바 위에 HOTBAR_SIZE칸씩 줄을 쌓는다. E로 열고 닫음 */
+  private buildBag() {
+    const panel = this.add.container(0, 0).setDepth(10).setVisible(false);
+    this.bagPanel = panel;
+    const rows = Math.ceil((this.inv.slots.length - HOTBAR_SIZE) / HOTBAR_SIZE);
+    const x0 = (GAME_W - HOTBAR_W) / 2 + SLOT / 2;
+    const top = BAG_Y0 - (rows - 1) * BAG_ROW_STEP - SLOT / 2 - 34;
+    const bottom = BAG_Y0 + SLOT / 2 + 10;
+    const bg = this.add
+      .rectangle(GAME_W / 2, (top + bottom) / 2, HOTBAR_W + 24, bottom - top, 0x15111c, 0.96)
+      .setStrokeStyle(2, 0x5a4a6a)
+      .setInteractive();
+    const title = this.add.text(GAME_W / 2 - HOTBAR_W / 2, top + 8, '가방', textStyle(16, '#ffe9a8'));
+    const hint = this.add
+      .text(GAME_W / 2 + HOTBAR_W / 2, top + 11, '칸 클릭 → 다른 칸 클릭으로 옮기기 · E 닫기', textStyle(12, '#8a7f99'))
+      .setOrigin(1, 0);
+    panel.add([bg, title, hint]);
+
+    for (let i = HOTBAR_SIZE; i < this.inv.slots.length; i++) {
+      const r = Math.floor((i - HOTBAR_SIZE) / HOTBAR_SIZE);
+      const c = (i - HOTBAR_SIZE) % HOTBAR_SIZE;
+      const v = this.makeSlot(i, x0 + c * (SLOT + GAP), BAG_Y0 - r * BAG_ROW_STEP);
+      panel.add([v.bg, v.icon, v.count]);
+    }
+  }
+
+  private toggleBag(open = !this.bagPanel.visible) {
+    this.bagPanel.setVisible(open);
+    this.picked = null;
+    this.nameText.setVisible(!open);
+    this.refresh();
+  }
+
+  private onSlotClick(i: number) {
+    if (!this.bagPanel.visible) {
+      if (i < HOTBAR_SIZE) this.inv.select(i);
+      return;
+    }
+    // 가방이 열려 있으면 집기 → 놓기(교환)
+    if (this.picked === null) {
+      if (this.inv.slots[i]) this.picked = i;
+    } else {
+      const from = this.picked;
+      this.picked = null;
+      this.inv.swap(from, i);
+    }
+    this.refresh();
   }
 
   private refresh() {
     this.inv.slots.forEach((s, i) => {
       const v = this.slots[i];
       const sel = i === this.inv.selected;
-      v.bg.setStrokeStyle(sel ? 3 : 2, sel ? 0xffd36b : 0x4a3f5a);
+      const picked = i === this.picked;
+      v.bg.setStrokeStyle(picked || sel ? 3 : 2, picked ? 0x7fd3ff : sel ? 0xffd36b : 0x4a3f5a);
       if (s) {
         v.icon.setTexture('item_' + s.id).setVisible(true);
         v.count.setText(s.count > 1 ? String(s.count) : '');
@@ -162,7 +242,7 @@ export class UIScene extends Phaser.Scene {
 
   private buildCraftPanel() {
     const H = 64 + RECIPES.length * (ROW_H + ROW_GAP) + 10;
-    const panel = this.add.container(GAME_W / 2, GAME_H / 2 - 40).setDepth(30).setVisible(false);
+    const panel = this.add.container(GAME_W / 2, 66 + H / 2).setDepth(30).setVisible(false);
     this.craftPanel = panel;
 
     // 패널 배경: 클릭이 월드로 새지 않도록 interactive
@@ -185,13 +265,14 @@ export class UIScene extends Phaser.Scene {
 
       const parts: Phaser.GameObjects.GameObject[] = [rowBg, icon, name, stationText];
       const ingTexts: Phaser.GameObjects.Text[] = [];
+      // 재료: [아이콘] 이름 보유/필요 — 이름까지 보여줘야 비슷한 광석 아이콘을 헷갈리지 않는다
       let x = left + 62;
       for (const ing of recipe.ingredients) {
         const ingIcon = this.add.image(x + 8, y + 12, 'item_' + ing.item).setScale(1.25);
-        const t = this.add.text(x + 20, y + 4, '', textStyle(13));
+        const t = this.add.text(x + 20, y + 4, `${ITEMS[ing.item].name} 99/99`, textStyle(13));
         parts.push(ingIcon, t);
         ingTexts.push(t);
-        x += 86;
+        x += 20 + t.width + 16;
       }
 
       rowBg.on('pointerover', () => rowBg.setFillStyle(0x30263f));
@@ -221,7 +302,9 @@ export class UIScene extends Phaser.Scene {
       const { recipe } = row;
       recipe.ingredients.forEach((ing, i) => {
         const have = this.inv.count(ing.item);
-        row.ingTexts[i].setText(`${have}/${ing.count}`).setColor(have >= ing.count ? COLOR_OK : COLOR_BAD);
+        row.ingTexts[i]
+          .setText(`${ITEMS[ing.item].name} ${have}/${ing.count}`)
+          .setColor(have >= ing.count ? COLOR_OK : COLOR_BAD);
       });
       const stationOk = this.stations.has(recipe.station);
       row.stationText.setText(STATION_NAMES[recipe.station]).setColor(stationOk ? '#bdb3cc' : COLOR_BAD);
