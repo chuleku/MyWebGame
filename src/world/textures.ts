@@ -93,6 +93,10 @@ function drawTile(ctx: Ctx, def: TileDef, r: () => number) {
     drawWorkbench(ctx, def.color, 0);
     return;
   }
+  if (def.kind === 'prop') {
+    drawDummy(ctx, def.color);
+    return;
+  }
   if (def.kind === 'soil') {
     // 경작지: 이랑 3줄 (어두운 고랑 + 밝은 두둑)
     rect(ctx, 1, 1, TILE - 2, TILE - 2, css(def.color));
@@ -154,6 +158,24 @@ function drawWorkbench(ctx: Ctx, c: number, oy: number) {
   rect(ctx, 3, 1 + oy, 4, 2, '#8a8a96'); // 망치 머리
   rect(ctx, 5, 3 + oy, 1, 3, '#5a3a1e'); // 망치 자루
   rect(ctx, 10, 2 + oy, 3, 3, '#c9d3dc'); // 쇠 조각
+}
+
+/** 허수아비: 나무 기둥 + 가로대 + 짚 몸통 + 과녁 그려진 자루 머리 (배경 투명) */
+function drawDummy(ctx: Ctx, c: number) {
+  rect(ctx, 3, 14, 10, 2, 'rgba(0,0,0,0.35)'); // 그림자
+  rect(ctx, 7, 8, 2, 7, '#111'); // 기둥
+  rect(ctx, 7, 9, 1, 6, '#8a5a2b');
+  rect(ctx, 1, 6, 14, 3, '#111'); // 가로대(팔)
+  rect(ctx, 2, 7, 12, 1, '#8a5a2b');
+  rect(ctx, 4, 5, 8, 7, '#111'); // 짚 몸통
+  rect(ctx, 5, 6, 6, 5, css(c));
+  rect(ctx, 5, 6, 6, 1, shade(c, 1.25));
+  rect(ctx, 6, 8, 1, 2, shade(c, 0.7));
+  rect(ctx, 9, 7, 1, 3, shade(c, 0.7));
+  rect(ctx, 5, 0, 6, 6, '#111'); // 머리
+  rect(ctx, 6, 1, 4, 4, '#d8c8a8');
+  rect(ctx, 7, 2, 2, 2, '#d04040'); // 과녁
+  rect(ctx, 7, 2, 1, 1, '#ff7070');
 }
 
 /** 4단계 균열 오버레이 */
@@ -261,6 +283,22 @@ function drawIcon(ctx: Ctx, def: ItemDef) {
       break;
     case 'crop':
       drawProduce(ctx, def.id, c);
+      break;
+    case 'sword':
+      // 왼쪽 아래 손잡이 → 오른쪽 위 칼끝 (CombatSystem이 이 방향을 기준으로 회전시킴)
+      line(ctx, 5, 10, 13, 2, '#111', 3);
+      line(ctx, 6, 10, 13, 3, css(c), 1);
+      line(ctx, 6, 9, 12, 3, shade(c, 1.35), 1);
+      line(ctx, 3, 8, 8, 13, '#111', 2); // 가드
+      line(ctx, 4, 8, 8, 12, '#8a8a96', 1);
+      line(ctx, 2, 14, 5, 11, '#111', 2); // 손잡이
+      rect(ctx, 3, 12, 1, 1, '#6a4a2a');
+      rect(ctx, 4, 11, 1, 1, '#6a4a2a');
+      rect(ctx, 1, 14, 2, 2, '#111');
+      rect(ctx, 1, 14, 1, 1, '#c9a040');
+      break;
+    case 'dummy':
+      drawDummy(ctx, c);
       break;
     case 'log':
       // 통나무: 옆면 + 오른쪽 끝 나이테

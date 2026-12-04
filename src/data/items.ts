@@ -1,17 +1,20 @@
 import type { TileId } from './tiles';
 
-export type ToolType = 'pickaxe' | 'hoe' | 'watering_can';
+export type ToolType = 'pickaxe' | 'hoe' | 'watering_can' | 'sword';
 
 export interface ToolStats {
   type: ToolType;
   /** 곡괭이 등급 (곡괭이 외에는 0) */
   tier: number;
-  /** 채광 데미지 (곡괭이 외에는 0) */
+  /** 곡괭이: 채광 데미지 / 검: 공격 데미지 */
   damage: number;
   cooldownMs: number;
+  /** 검: 공격 사거리(px, 플레이어 중심 기준) */
+  reach?: number;
 }
 
-export type IconStyle = 'block' | 'ore' | 'pickaxe' | 'station' | 'hoe' | 'can' | 'seed' | 'crop' | 'log' | 'powder';
+export type IconStyle =
+  | 'block' | 'ore' | 'pickaxe' | 'station' | 'hoe' | 'can' | 'seed' | 'crop' | 'log' | 'powder' | 'sword' | 'dummy';
 
 export interface ItemDef {
   id: string;
@@ -67,6 +70,21 @@ const defs: ItemDef[] = [
   { id: 'carrot', name: '당근', kind: 'food', icon: 'crop', color: 0xf08a24, maxStack: 99 },
   { id: 'mushroom', name: '동굴버섯', kind: 'food', icon: 'crop', color: 0x7fd3ff, maxStack: 99 },
   { id: 'fertilizer', name: '비료', kind: 'material', icon: 'powder', color: 0x9be36a, maxStack: 99, growStages: 1 },
+
+  // 무기
+  {
+    id: 'sword_wood', name: '나무 검', kind: 'tool', icon: 'sword', color: 0xc8925a, maxStack: 1,
+    tool: { type: 'sword', tier: 0, damage: 3, cooldownMs: 380, reach: 22 },
+  },
+  {
+    id: 'sword_copper', name: '구리 검', kind: 'tool', icon: 'sword', color: 0xd9853b, maxStack: 1,
+    tool: { type: 'sword', tier: 1, damage: 6, cooldownMs: 340, reach: 24 },
+  },
+  {
+    id: 'sword_iron', name: '철 검', kind: 'tool', icon: 'sword', color: 0xc8ccd8, maxStack: 1,
+    tool: { type: 'sword', tier: 2, damage: 10, cooldownMs: 300, reach: 26 },
+  },
+  { id: 'dummy', name: '허수아비', kind: 'material', icon: 'dummy', color: 0xd8b860, maxStack: 9, places: 'dummy' },
 ];
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(defs.map((d) => [d.id, d]));

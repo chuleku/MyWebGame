@@ -17,7 +17,9 @@ const HOTBAR_Y = GAME_H - SLOT / 2 - 14;
 const BAG_Y0 = HOTBAR_Y - 84;
 const BAG_ROW_STEP = SLOT + GAP;
 
-const CRAFT_W = 500;
+/** 제작 창 한 열의 너비 */
+const CRAFT_W = 470;
+const CRAFT_COLS = 2;
 const ROW_H = 52;
 const ROW_GAP = 4;
 
@@ -90,7 +92,7 @@ export class UIScene extends Phaser.Scene {
 
     this.toastText = this.add.text(GAME_W / 2, 44, '', { ...textStyle(20, '#ffe9a8'), strokeThickness: 4 }).setOrigin(0.5).setDepth(50).setAlpha(0);
 
-    const help = ['WASD 이동', '좌클릭 채광·도구', '우클릭 설치·심기·수확', '1~0 / 휠 슬롯', 'E 가방', 'C 제작', 'ESC 설정·닫기'];
+    const help = ['WASD 이동', '좌클릭 채광·공격·도구', '우클릭 설치·심기·수확', '1~0 / 휠 슬롯', 'E 가방', 'C 제작', 'ESC 설정·닫기'];
     if (import.meta.env.DEV) help.push('F2 또는 ` 테스트 재료');
     this.add.text(12, 10, help.join('   ·   '), textStyle(14, '#bdb3cc')).setDepth(20);
 
@@ -301,28 +303,34 @@ export class UIScene extends Phaser.Scene {
   // ---------------- 제작 창 ----------------
 
   private buildCraftPanel() {
-    const H = 64 + RECIPES.length * (ROW_H + ROW_GAP) + 10;
+    // 레시피가 늘어 한 줄로는 화면을 넘으므로 2열 배치 (위→아래, 왼쪽 열 먼저)
+    const perCol = Math.ceil(RECIPES.length / CRAFT_COLS);
+    const W = CRAFT_COLS * CRAFT_W + 14;
+    const H = 64 + perCol * (ROW_H + ROW_GAP) + 10;
     const panel = this.add.container(GAME_W / 2, 66 + H / 2).setDepth(30).setVisible(false);
     this.craftPanel = panel;
 
     // 패널 배경: 클릭이 월드로 새지 않도록 interactive
-    const bg = this.add.rectangle(0, 0, CRAFT_W, H, 0x15111c, 0.96).setStrokeStyle(2, 0x5a4a6a).setInteractive();
-    const title = this.add.text(-CRAFT_W / 2 + 18, -H / 2 + 14, '제작', textStyle(20, '#ffe9a8'));
-    const close = this.add.text(CRAFT_W / 2 - 18, -H / 2 + 16, 'C / ESC 닫기', textStyle(12, '#8a7f99')).setOrigin(1, 0);
-    this.stationInfo = this.add.text(-CRAFT_W / 2 + 80, -H / 2 + 19, '', textStyle(13));
+    const bg = this.add.rectangle(0, 0, W, H, 0x15111c, 0.96).setStrokeStyle(2, 0x5a4a6a).setInteractive();
+    const title = this.add.text(-W / 2 + 18, -H / 2 + 14, '제작', textStyle(20, '#ffe9a8'));
+    const close = this.add.text(W / 2 - 18, -H / 2 + 16, 'C / ESC 닫기', textStyle(12, '#8a7f99')).setOrigin(1, 0);
+    this.stationInfo = this.add.text(-W / 2 + 80, -H / 2 + 19, '', textStyle(13));
     panel.add([bg, title, close, this.stationInfo]);
 
     RECIPES.forEach((recipe, i) => {
-      const y = -H / 2 + 56 + i * (ROW_H + ROW_GAP) + ROW_H / 2;
-      const left = -CRAFT_W / 2 + 14;
+      const col = Math.floor(i / perCol);
+      const r = i % perCol;
+      const colCenter = -W / 2 + 7 + col * CRAFT_W + CRAFT_W / 2;
+      const y = -H / 2 + 56 + r * (ROW_H + ROW_GAP) + ROW_H / 2;
+      const left = colCenter - CRAFT_W / 2 + 14;
       const rowBg = this.add
-        .rectangle(0, y, CRAFT_W - 28, ROW_H, 0x231c2e)
+        .rectangle(colCenter, y, CRAFT_W - 28, ROW_H, 0x231c2e)
         .setStrokeStyle(1, 0x3a3048)
         .setInteractive({ useHandCursor: true });
       const icon = this.add.image(left + 30, y, 'item_' + recipe.result.item).setScale(2.25);
       const count = recipe.result.count > 1 ? ` ×${recipe.result.count}` : '';
       const name = this.add.text(left + 62, y - 21, ITEMS[recipe.result.item].name + count, textStyle(15));
-      const stationText = this.add.text(CRAFT_W / 2 - 26, y, '', textStyle(13)).setOrigin(1, 0.5);
+      const stationText = this.add.text(colCenter + CRAFT_W / 2 - 26, y, '', textStyle(13)).setOrigin(1, 0.5);
 
       const parts: Phaser.GameObjects.GameObject[] = [rowBg, icon, name, stationText];
       const ingTexts: Phaser.GameObjects.Text[] = [];

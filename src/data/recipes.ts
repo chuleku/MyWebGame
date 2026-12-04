@@ -67,4 +67,37 @@ export const RECIPES: Recipe[] = [
     ],
     station: 'hand',
   },
+  {
+    id: 'sword_wood',
+    result: { item: 'sword_wood', count: 1 },
+    ingredients: [{ item: 'wood', count: 6 }],
+    station: 'workbench',
+  },
+  {
+    id: 'sword_copper',
+    result: { item: 'sword_copper', count: 1 },
+    ingredients: [
+      { item: 'ore_copper', count: 6 },
+      { item: 'wood', count: 2 },
+    ],
+    station: 'workbench',
+  },
+  {
+    id: 'sword_iron',
+    result: { item: 'sword_iron', count: 1 },
+    ingredients: [
+      { item: 'ore_iron', count: 6 },
+      { item: 'wood', count: 2 },
+    ],
+    station: 'workbench',
+  },
+  {
+    id: 'dummy',
+    result: { item: 'dummy', count: 1 },
+    ingredients: [
+      { item: 'wood', count: 4 },
+      { item: 'dirt', count: 2 },
+    ],
+    station: 'workbench',
+  },
 ];

@@ -12,15 +12,17 @@ export type TileId =
   | 'workbench'
   | 'soil_dry'
   | 'soil_wet'
-  | 'wall_root';
+  | 'wall_root'
+  | 'dummy';
 
 /**
  * floor   = 바닥 (floor 레이어)
  * wall/ore/bedrock = 벽 (walls 레이어, 통과 불가)
  * station = 작업대 같은 설치형 제작대 (walls 레이어, 통과 불가, 캐면 회수)
  * soil    = 경작지 (soil 레이어, 통과 가능)
+ * prop    = 허수아비 같은 설치형 소품 (walls 레이어, 통과 불가, 곡괭이로 회수)
  */
-export type TileKind = 'floor' | 'wall' | 'ore' | 'bedrock' | 'station' | 'soil';
+export type TileKind = 'floor' | 'wall' | 'ore' | 'bedrock' | 'station' | 'soil' | 'prop';
 
 export interface TileDrop {
   item: string;
@@ -71,6 +73,8 @@ export const TILE_DEFS: TileDef[] = [
     id: 'wall_root', name: '나무뿌리', kind: 'wall', color: 0x7a5232, oreColor: 0xc8925a, hp: 5, tier: 0,
     drop: { item: 'wood', min: 1, max: 2 },
   },
+  // 무기 연습용. 무기로 치면 데미지 숫자만 뜨고 부서지지 않는다 (곡괭이로 캐면 회수)
+  { id: 'dummy', name: '허수아비', kind: 'prop', color: 0xd8b860, hp: 3, tier: 0, drop: { item: 'dummy', min: 1, max: 1 } },
 ];
 
 export const T = {} as Record<TileId, number>;

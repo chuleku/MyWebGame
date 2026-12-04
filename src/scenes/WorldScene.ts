@@ -6,6 +6,7 @@ import { FACE_OFFSET, SOLID_INDICES, T, TIER_NAMES, TILE_DEFS, hasFace, type Til
 import { DroppedItem } from '../entities/DroppedItem';
 import { Player } from '../entities/Player';
 import { BuildingSystem } from '../systems/BuildingSystem';
+import { CombatSystem, type HitTarget } from '../systems/CombatSystem';
 import { FarmingSystem } from '../systems/FarmingSystem';
 import { Inventory } from '../systems/Inventory';
 import { KeyInput, SLOT_KEYS } from '../systems/KeyInput';
@@ -24,6 +25,9 @@ export class WorldScene extends Phaser.Scene {
   private mining!: MiningSystem;
   private building!: BuildingSystem;
   private farming!: FarmingSystem;
+  private combat!: CombatSystem;
+  /** 허수아비 칸별 진행 중인 흔들림 연출 오브젝트 */
+  private dummyFx = new Map<number, Phaser.GameObjects.Image[]>();
   private drops: DroppedItem[] = [];
   /** 농사(수확·심기)에 우클릭을 쓴 뒤 버튼을 뗄 때까지 설치를 막는다 */
   private rightLatch = false;
@@ -92,6 +96,12 @@ export class WorldScene extends Phaser.Scene {
       (x, y) => !this.farming.hasCrop(x, y),
     );
 
+    // --- 전투 ---
+    this.combat = new CombatSystem(this, {
+      targetsNear: (x, y, r) => this.dummiesNear(x, y, r),
+      onSwing: () => this.player.playSwing(),
+    });
+
     // --- 입력 ---
     // 키보드는 KeyInput(물리 키 위치 기준) 사용 → 한글 입력 모드에서도 동작
     const offKeys = SLOT_KEYS.map(({ code, slot }) => KeyInput.on(code, () => this.inventory.select(slot)));
@@ -127,10 +137,13 @@ export class WorldScene extends Phaser.Scene {
 
     const held = this.inventory.selectedItem;
 
-    // 채광: 곡괭이 또는 맨손일 때만 (괭이·물뿌리개를 들면 채광 안 함)
+    // 채광: 곡괭이 또는 맨손일 때만 (괭이·물뿌리개·검을 들면 채광 안 함)
     const tool = held?.tool ? (held.tool.type === 'pickaxe' ? held.tool : null) : HAND;
     if (tool) this.mining.update(time, feet, aim, left, tool);
     else this.mining.hide();
+
+    // 전투: 검을 들고 좌클릭 → 마우스 방향으로 베기
+    this.combat.update(time, this.player.center, aim, left, held);
 
     // 농사가 우클릭을 쓰면 버튼을 뗄 때까지 설치 금지 (수확 직후 같은 칸에 블록이 놓이는 것 방지)
     if (this.farming.update(time, delta, feet, aim, left, right && !this.rightLatch, held)) this.rightLatch = true;
@@ -140,6 +153,75 @@ export class WorldScene extends Phaser.Scene {
     this.building.update(time, feet, aim, right && !this.rightLatch, held, blocker);
 
     this.drops = this.drops.filter((d) => !d.step(time, delta, feet, this.inventory));
+  }
+
+  /** 반경 r 안의 허수아비 타일을 공격 대상으로 반환 */
+  private dummiesNear(x: number, y: number, r: number): HitTarget[] {
+    const out: HitTarget[] = [];
+    const tr = Math.ceil(r / TILE);
+    const cx = Math.floor(x / TILE);
+    const cy = Math.floor(y / TILE);
+    for (let ty = cy - tr; ty <= cy + tr; ty++) {
+      for (let tx = cx - tr; tx <= cx + tr; tx++) {
+        if (this.walls.getTileAt(tx, ty)?.index !== T.dummy) continue;
+        const wx = tx * TILE + TILE / 2;
+        const wy = ty * TILE + TILE / 2;
+        out.push({ x: wx, y: wy, hit: (dmg, dirX) => this.hitDummy(tx, ty, dmg, dirX) });
+      }
+    }
+    return out;
+  }
+
+  /** 허수아비 피격 연출: 흔들림 + 하얀 번쩍임 + 데미지 숫자 */
+  private hitDummy(tx: number, ty: number, damage: number, dirX: number) {
+    const tile = this.walls.getTileAt(tx, ty);
+    if (!tile) return;
+    const bx = tx * TILE + TILE / 2;
+    const by = ty * TILE + TILE;
+    // 연타 시 이전 흔들림 연출은 지우고 새로 시작
+    const key = ty * this.walls.layer.width + tx;
+    this.dummyFx.get(key)?.forEach((o) => {
+      this.tweens.killTweensOf(o);
+      o.destroy();
+    });
+    // 진짜 타일은 잠깐 숨기고, 같은 그림을 아래 중심으로 기울였다 돌아오게
+    tile.setAlpha(0);
+    const wobble = this.add.image(bx, by, 'tiles', T.dummy).setOrigin(0.5, 1).setDepth(1.5);
+    const flash = this.add.image(bx, by, 'tiles', T.dummy).setOrigin(0.5, 1).setDepth(1.6).setTintFill(0xffffff).setAlpha(0.8);
+    this.dummyFx.set(key, [wobble, flash]);
+    const lean = Phaser.Math.DegToRad(14) * (dirX >= 0 ? 1 : -1);
+    this.tweens.add({ targets: flash, alpha: 0, duration: 120 });
+    this.tweens.add({
+      targets: [wobble, flash],
+      rotation: { from: lean, to: 0 },
+      duration: 260,
+      ease: 'Elastic.out',
+      onComplete: () => {
+        wobble.destroy();
+        flash.destroy();
+        this.dummyFx.delete(key);
+        this.walls.getTileAt(tx, ty)?.setAlpha(1);
+      },
+    });
+    burst(this, bx, by - 10, 0xd8b860, 4);
+    this.damageNumber(bx, by - TILE, damage);
+  }
+
+  /** 위로 떠오르며 사라지는 데미지 숫자 */
+  private damageNumber(x: number, y: number, value: number) {
+    const t = this.add
+      .text(x + Phaser.Math.Between(-3, 3), y, String(value), {
+        fontFamily: 'monospace',
+        fontSize: '8px',
+        fontStyle: 'bold',
+        color: '#ffe066',
+        stroke: '#000',
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5, 1)
+      .setResolution(ZOOM * 2)
+      .setDepth(20);
+    this.tweens.add({ targets: t, y: y - 10, alpha: { from: 1, to: 0 }, duration: 650, ease: 'Quad.out', onComplete: () => t.destroy() });
   }
 
   /** 플레이어 근처(STATION_RANGE칸)에 있는 제작대 종류. 'hand'는 항상 포함 */

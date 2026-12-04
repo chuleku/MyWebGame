@@ -20,6 +20,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return { x: b.center.x, y: b.center.y - 2 };
   }
 
+  /** 몸 중심 (무기 휘두르기 기준점) */
+  get center() {
+    return { x: this.x, y: this.y + 1 };
+  }
+
   handleMovement() {
     const k = KeyInput;
     let vx = 0;
